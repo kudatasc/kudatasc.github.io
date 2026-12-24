@@ -68,12 +68,162 @@
     -webkit-tap-highlight-color: transparent;
   }
   .app {
-    max-width: 1200px;
+    max-width: 1440px;
     margin: 0 auto;
-    padding: 18px 14px calc(40px + env(safe-area-inset-bottom));
+    padding: 18px 16px calc(40px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     gap: 14px;
+  }
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .board-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .meetings-panel {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  @media (min-width: 980px) {
+    .workspace-grid {
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 16px;
+    }
+    .meetings-panel {
+      position: sticky;
+      top: 16px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+    }
+  }
+  .meetings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .meetings-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .meetings-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .meetings-count {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--quiet);
+    background: var(--fill);
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .btn-meeting-add {
+    appearance: none;
+    border: none;
+    background: var(--fill);
+    color: var(--text);
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-meeting-add:hover { background: var(--fill-hover); }
+  .meetings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .meeting-card {
+    appearance: none;
+    border: 1px solid var(--fill-hover);
+    background: var(--ground);
+    color: var(--text);
+    border-radius: 13px;
+    padding: 11px 12px;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    transition: border-color 0.15s ease, transform 0.1s ease;
+  }
+  .meeting-card:hover { border-color: var(--line-hover); }
+  .meeting-card.past { opacity: 0.58; }
+  .meeting-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    border: 1px solid var(--line);
+    background: #FFFFFF;
+  }
+  .meeting-type {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--fill-hover);
+    color: var(--quiet);
+  }
+  .meeting-dday {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--quiet);
+  }
+  .meeting-dday.soon { color: var(--s-unassigned); }
+  .meeting-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .meeting-meta {
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.4;
+  }
+  .meetings-empty {
+    font-size: 12.5px;
+    color: var(--faint);
+    text-align: center;
+    padding: 22px 8px;
+    background: var(--ground);
+    border-radius: 12px;
+  }
+  .meetings-note {
+    font-size: 11.5px;
+    color: var(--s-pending);
+    background: var(--s-pending-bg);
+    padding: 7px 10px;
+    border-radius: 10px;
+    line-height: 1.4;
   }
   .header {
     display: flex;
@@ -363,7 +513,6 @@
         데이터과학과 학생회 업무보드
         <span class="sync-pill local" id="syncBadge">연결 확인 중</span>
       </h1>
-      <p class="header-sub">국서별 칸반 · 신호등 상태 · Canva/Docs 미리보기 · 카톡 알림 문구 복사</p>
     </div>
     <button class="btn-add" id="btnOpenNew" type="button">+ 새 업무 등록</button>
   </header>
@@ -387,25 +536,96 @@
     </button>
   </section>
 
-  <section class="filters-card" aria-label="필터">
-    <div class="chip-scroll"><div class="chips" id="deptChips"></div></div>
-    <div class="filter-row2">
-      <div class="select-wrap">
-        <span class="select-label">담당자</span>
-        <select class="ctrl" id="assigneeFilter"><option value="all">전체</option></select>
+  <div class="workspace-grid">
+    <div class="board-col">
+      <section class="filters-card" aria-label="필터">
+        <div class="chip-scroll"><div class="chips" id="deptChips"></div></div>
+        <div class="filter-row2">
+          <div class="select-wrap">
+            <span class="select-label">담당자</span>
+            <select class="ctrl" id="assigneeFilter"><option value="all">전체</option></select>
+          </div>
+          <div class="select-wrap">
+            <span class="select-label">정렬</span>
+            <select class="ctrl" id="sortFilter">
+              <option value="due">마감순</option>
+              <option value="recent">최신순</option>
+            </select>
+          </div>
+          <button class="btn-reset" id="btnResetFilters" type="button">초기화</button>
+        </div>
+      </section>
+
+      <main class="board" id="board"></main>
+    </div>
+
+    <aside class="meetings-panel" aria-label="회의 일정">
+      <div class="meetings-head">
+        <div class="meetings-title-wrap">
+          <h2 class="meetings-title">회의 일정</h2>
+          <span class="meetings-count" id="meetingsCount">0</span>
+        </div>
+        <button class="btn-meeting-add" id="btnOpenNewMeeting" type="button">+ 추가</button>
       </div>
-      <div class="select-wrap">
-        <span class="select-label">정렬</span>
-        <select class="ctrl" id="sortFilter">
-          <option value="due">마감순</option>
-          <option value="recent">최신순</option>
+      <div class="meetings-note hidden" id="meetingsSyncNote">Supabase에 `council_meetings` 테이블을 아직 추가하지 않아 현재 이 기기에서만 저장됩니다.</div>
+      <div class="meetings-list" id="meetingsList"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- Meeting Modal -->
+<div class="backdrop hidden" id="meetingModal">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="mModalTitle">회의 일정 추가</h2>
+      <button class="btn-close" id="btnCloseMeeting" type="button">×</button>
+    </div>
+    <div class="field">
+      <label for="mTitle">회의명 *</label>
+      <input class="input" id="mTitle" type="text" placeholder="예: 제1차 정기 운영위원회">
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label for="mType">구분</label>
+        <select class="fselect" id="mType">
+          <option value="운위">운위</option>
+          <option value="확운위">확운위</option>
+          <option value="국서">국서</option>
+          <option value="전체">전체</option>
         </select>
       </div>
-      <button class="btn-reset" id="btnResetFilters" type="button">초기화</button>
+      <div class="field">
+        <label for="mDate">날짜 *</label>
+        <input class="input" id="mDate" type="date">
+      </div>
     </div>
-  </section>
-
-  <main class="board" id="board"></main>
+    <div class="grid2">
+      <div class="field">
+        <label for="mTime">시간</label>
+        <input class="input" id="mTime" type="time">
+      </div>
+      <div class="field">
+        <label for="mLocation">장소 / 링크</label>
+        <input class="input" id="mLocation" type="text" placeholder="예: 애기능 302호 / Zoom">
+      </div>
+    </div>
+    <div class="field">
+      <label for="mMemo">안건 / 메모</label>
+      <textarea class="textarea" id="mMemo" placeholder="주요 안건이나 준비물을 적어 주세요"></textarea>
+    </div>
+    <div class="kakao-box">
+      <div class="preview-head">
+        <span class="preview-label">카톡 공지 문구 자동 생성</span>
+      </div>
+      <pre class="kakao-text" id="mKakaoText"></pre>
+      <button class="btn btn-sub" id="btnCopyMeetingKakao" type="button">회의 공지 문구 복사하기</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger hidden" id="btnDeleteMeeting" type="button">삭제</button>
+      <button class="btn btn-sub" id="btnCancelMeeting" type="button">취소</button>
+      <button class="btn btn-main" id="btnSaveMeeting" type="button">저장</button>
+    </div>
+  </div>
 </div>
 
 <!-- Detail Modal -->
@@ -587,6 +807,173 @@
     sb.channel('council-tasks-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'council_tasks' }, () => fetchTasks())
       .subscribe();
+    sb.channel('council-meetings-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'council_meetings' }, () => fetchMeetings())
+      .subscribe();
+  }
+
+  let meetings = [];
+  let meetingsUseLocal = !sb;
+  let currentMeetingId = null;
+  let meetingDeleteArmed = false;
+
+  const mapMeetingFromRow = r => ({
+    id: r.id,
+    title: r.title,
+    type: r.meeting_type || '운위',
+    date: r.meeting_date || '',
+    time: r.meeting_time || '',
+    location: r.location || '',
+    memo: r.memo || '',
+    createdAt: r.created_at ? new Date(r.created_at).getTime() : 0
+  });
+  const mapMeetingToRow = m => ({
+    id: m.id,
+    title: m.title,
+    meeting_type: m.type || '운위',
+    meeting_date: m.date,
+    meeting_time: m.time || '',
+    location: m.location || '',
+    memo: m.memo || ''
+  });
+
+  function formatMeetingDate(dateStr) {
+    if (!dateStr) return '날짜 미정';
+    const d = new Date(dateStr + 'T00:00:00');
+    const wk = ['일','월','화','수','목','금','토'][d.getDay()];
+    return `${d.getMonth() + 1}/${d.getDate()} (${wk})`;
+  }
+  function meetingDdayInfo(dateStr) {
+    if (!dateStr) return { text: '미정', soon: false, past: false };
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(dateStr + 'T00:00:00');
+    const diff = Math.round((d - today) / 86400000);
+    if (diff < 0) return { text: '지남', soon: false, past: true };
+    if (diff === 0) return { text: '오늘', soon: true, past: false };
+    if (diff <= 3) return { text: `D-${diff}`, soon: true, past: false };
+    return { text: `D-${diff}`, soon: false, past: false };
+  }
+  function buildMeetingKakao(m) {
+    const dt = m.date ? `${formatMeetingDate(m.date)}${m.time ? ' ' + m.time : ''}` : '추후 안내';
+    const loc = m.location ? `\n- 장소: ${m.location}` : '';
+    const memo = m.memo ? `\n- 안건: ${m.memo}` : '';
+    return `[데이터과학과 ${m.type || '운위'} 회의 안내]\n- 회의: ${m.title || '(제목 없음)'}\n- 일시: ${dt}${loc}${memo}\n\n참석 여부 미리 공유 부탁드려요!`;
+  }
+  function updateMeetingKakao() {
+    const draft = {
+      title: document.getElementById('mTitle').value.trim(),
+      type: document.getElementById('mType').value,
+      date: document.getElementById('mDate').value,
+      time: document.getElementById('mTime').value,
+      location: document.getElementById('mLocation').value.trim(),
+      memo: document.getElementById('mMemo').value.trim()
+    };
+    document.getElementById('mKakaoText').textContent = buildMeetingKakao(draft);
+  }
+  function renderMeetings() {
+    const list = document.getElementById('meetingsList');
+    const note = document.getElementById('meetingsSyncNote');
+    note.classList.toggle('hidden', !sb || !meetingsUseLocal);
+    document.getElementById('meetingsCount').textContent = String(meetings.length);
+
+    if (!meetings.length) {
+      list.innerHTML = '<div class="meetings-empty">등록된 회의 일정이 없어요.<br>오른쪽 위 <b>+ 추가</b>로 넣어 보세요.</div>';
+      return;
+    }
+
+    const sorted = [...meetings].sort((a, b) => {
+      const da = meetingDdayInfo(a.date), db = meetingDdayInfo(b.date);
+      if (da.past !== db.past) return da.past ? 1 : -1;
+      const keyA = `${a.date || '9999-99-99'} ${a.time || '23:59'}`;
+      const keyB = `${b.date || '9999-99-99'} ${b.time || '23:59'}`;
+      return da.past ? keyB.localeCompare(keyA) : keyA.localeCompare(keyB);
+    });
+
+    list.innerHTML = sorted.map(m => {
+      const dd = meetingDdayInfo(m.date);
+      const timeStr = m.time ? ` ${escapeHtml(m.time)}` : '';
+      const locStr = m.location ? `<br>${escapeHtml(m.location)}` : '';
+      return `
+        <button class="meeting-card${dd.past ? ' past' : ''}" type="button" data-mid="${escapeHtml(m.id)}">
+          <div class="meeting-top">
+            <span class="meeting-type">${escapeHtml(m.type)}</span>
+            <span class="meeting-dday${dd.soon ? ' soon' : ''}">${escapeHtml(dd.text)}</span>
+          </div>
+          <div class="meeting-name">${escapeHtml(m.title)}</div>
+          <div class="meeting-meta">${escapeHtml(formatMeetingDate(m.date))}${timeStr}${locStr}</div>
+        </button>`;
+    }).join('');
+    list.querySelectorAll('[data-mid]').forEach(btn => {
+      btn.addEventListener('click', () => openMeetingModal(btn.dataset.mid));
+    });
+  }
+  async function fetchMeetings() {
+    if (sb) {
+      const { data, error } = await sb.from('council_meetings').select('*').order('meeting_date', { ascending: true });
+      if (!error) {
+        meetingsUseLocal = false;
+        meetings = (data || []).map(mapMeetingFromRow);
+        renderMeetings();
+        return;
+      }
+      meetingsUseLocal = true;
+    }
+    try {
+      meetings = JSON.parse(localStorage.getItem('council_web_meetings') || '[]');
+    } catch { meetings = []; }
+    renderMeetings();
+  }
+  async function upsertMeeting(m) {
+    if (sb && !meetingsUseLocal) {
+      const { error } = await sb.from('council_meetings').upsert(mapMeetingToRow(m));
+      if (!error) return true;
+      showToast('회의 저장 실패: ' + error.message);
+      return false;
+    }
+    const idx = meetings.findIndex(x => x.id === m.id);
+    if (idx === -1) meetings.push(m); else meetings[idx] = m;
+    localStorage.setItem('council_web_meetings', JSON.stringify(meetings));
+    return true;
+  }
+  async function removeMeeting(id) {
+    if (sb && !meetingsUseLocal) {
+      const { error } = await sb.from('council_meetings').delete().eq('id', id);
+      if (!error) return true;
+      showToast('회의 삭제 실패: ' + error.message);
+      return false;
+    }
+    meetings = meetings.filter(x => x.id !== id);
+    localStorage.setItem('council_web_meetings', JSON.stringify(meetings));
+    return true;
+  }
+  function openMeetingModal(id) {
+    meetingDeleteArmed = false;
+    document.getElementById('btnDeleteMeeting').textContent = '삭제';
+    if (id) {
+      const m = meetings.find(x => x.id === id);
+      if (!m) return;
+      currentMeetingId = id;
+      document.getElementById('mModalTitle').textContent = '회의 일정 수정';
+      document.getElementById('mTitle').value = m.title || '';
+      document.getElementById('mType').value = m.type || '운위';
+      document.getElementById('mDate').value = m.date || '';
+      document.getElementById('mTime').value = m.time || '';
+      document.getElementById('mLocation').value = m.location || '';
+      document.getElementById('mMemo').value = m.memo || '';
+      document.getElementById('btnDeleteMeeting').classList.remove('hidden');
+    } else {
+      currentMeetingId = null;
+      document.getElementById('mModalTitle').textContent = '회의 일정 추가';
+      document.getElementById('mTitle').value = '';
+      document.getElementById('mType').value = '운위';
+      document.getElementById('mDate').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('mTime').value = '';
+      document.getElementById('mLocation').value = '';
+      document.getElementById('mMemo').value = '';
+      document.getElementById('btnDeleteMeeting').classList.add('hidden');
+    }
+    updateMeetingKakao();
+    document.getElementById('meetingModal').classList.remove('hidden');
   }
 
   function initControls() {
@@ -863,12 +1250,60 @@
     }
   });
 
-  ['detailModal','newModal'].forEach(mid => {
+  ['detailModal','newModal','meetingModal'].forEach(mid => {
     document.getElementById(mid).addEventListener('click', e => { if (e.target.id === mid) e.currentTarget.classList.add('hidden'); });
+  });
+
+  const closeMeeting = () => document.getElementById('meetingModal').classList.add('hidden');
+  document.getElementById('btnOpenNewMeeting').addEventListener('click', () => openMeetingModal(null));
+  document.getElementById('btnCloseMeeting').addEventListener('click', closeMeeting);
+  document.getElementById('btnCancelMeeting').addEventListener('click', closeMeeting);
+  ['mTitle','mType','mDate','mTime','mLocation','mMemo'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateMeetingKakao);
+    document.getElementById(id).addEventListener('change', updateMeetingKakao);
+  });
+  document.getElementById('btnCopyMeetingKakao').addEventListener('click', async () => {
+    const txt = document.getElementById('mKakaoText').textContent;
+    try { await navigator.clipboard.writeText(txt); showToast('회의 공지 문구를 복사했어요!'); }
+    catch { showToast('길게 눌러 복사해 주세요'); }
+  });
+  document.getElementById('btnSaveMeeting').addEventListener('click', async () => {
+    const title = document.getElementById('mTitle').value.trim();
+    const date = document.getElementById('mDate').value;
+    if (!title) { showToast('회의명을 입력해 주세요'); return; }
+    if (!date) { showToast('날짜를 선택해 주세요'); return; }
+    const m = {
+      id: currentMeetingId || ('m' + Date.now()),
+      title,
+      type: document.getElementById('mType').value,
+      date,
+      time: document.getElementById('mTime').value,
+      location: document.getElementById('mLocation').value.trim(),
+      memo: document.getElementById('mMemo').value.trim(),
+      createdAt: Date.now()
+    };
+    if (await upsertMeeting(m)) {
+      closeMeeting();
+      if (!sb || meetingsUseLocal) renderMeetings(); else await fetchMeetings();
+      showToast('회의 일정을 저장했어요!');
+    }
+  });
+  document.getElementById('btnDeleteMeeting').addEventListener('click', async () => {
+    if (!meetingDeleteArmed) {
+      meetingDeleteArmed = true;
+      document.getElementById('btnDeleteMeeting').textContent = '한 번 더 누르면 삭제';
+      return;
+    }
+    if (await removeMeeting(currentMeetingId)) {
+      closeMeeting();
+      if (!sb || meetingsUseLocal) renderMeetings(); else await fetchMeetings();
+      showToast('회의 일정을 삭제했어요');
+    }
   });
 
   initControls();
   fetchTasks();
+  fetchMeetings();
   initRealtime();
 })();
 </script>

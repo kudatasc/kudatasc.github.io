@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>데이터과학과 학생회 업무보드</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<style>
+  :root {
+    --ground: #F5F6F8;
+    --card: #FFFFFF;
+    --fill: #F1F3F5;
+    --fill-hover: #E9ECEF;
+    --text: #111214;
+    --quiet: #666B73;
+    --faint: #989FA8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --s-unassigned: #E5484D;
+    --s-unassigned-bg: rgba(229, 72, 77, 0.12);
+    --s-pending: #D97706;
+    --s-pending-bg: rgba(217, 119, 6, 0.12);
+    --s-progress: #2563EB;
+    --s-progress-bg: rgba(37, 99, 235, 0.12);
+    --s-done: #16A34A;
+    --s-done-bg: rgba(22, 163, 74, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1A1C21;
+      --fill: rgba(255, 255, 255, 0.07);
+      --fill-hover: rgba(255, 255, 255, 0.12);
+      --text: #F4F5F7;
+      --quiet: #A9AFB8;
+      --faint: #757C87;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --s-unassigned: #FF6B6F;
+      --s-unassigned-bg: rgba(255, 107, 111, 0.16);
+      --s-pending: #FBBF24;
+      --s-pending-bg: rgba(251, 191, 36, 0.16);
+      --s-progress: #60A5FA;
+      --s-progress-bg: rgba(96, 165, 250, 0.16);
+      --s-done: #4ADE80;
+      --s-done-bg: rgba(74, 222, 128, 0.16);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 18px 14px calc(40px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .header-title {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sync-pill {
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--s-done-bg);
+    color: var(--s-done);
+  }
+  .sync-pill.local {
+    background: var(--s-pending-bg);
+    color: var(--s-pending);
+  }
+  .header-sub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--quiet);
+  }
+  .btn-add {
+    appearance: none;
+    border: none;
+    background: var(--key);
+    color: var(--on-key);
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-add:active { transform: scale(0.97); }
+  .signals {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sig-card {
+    appearance: none;
+    border: none;
+    background: var(--card);
+    color: var(--text);
+    border-radius: 16px;
+    padding: 12px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    cursor: pointer;
+    text-align: left;
+    min-height: 68px;
+  }
+  .sig-card.active { box-shadow: inset 0 0 0 2px var(--key); }
+  .sig-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--quiet);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 999px; flex: 0 0 9px; }
+  .dot-unassigned { background: var(--s-unassigned); }
+  .dot-pending { background: var(--s-pending); }
+  .dot-in_progress { background: var(--s-progress); }
+  .dot-done { background: var(--s-done); }
+  .sig-num { font-size: 24px; font-weight: 700; line-height: 1; }
+  .filters-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .chip-scroll { overflow-x: auto; scrollbar-width: none; }
+  .chip-scroll::-webkit-scrollbar { display: none; }
+  .chips { display: flex; gap: 6px; width: max-content; }
+  .chip {
+    appearance: none;
+    border: none;
+    background: var(--fill);
+    color: var(--quiet);
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+  .filter-row2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .select-wrap {
+    flex: 1;
+    min-width: 140px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--fill);
+    border-radius: 11px;
+    padding: 0 10px;
+    height: 40px;
+  }
+  .select-label { font-size: 12px; color: var(--quiet); font-weight: 600; white-space: nowrap; }
+  select.ctrl {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    cursor: pointer;
+  }
+  .btn-reset {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 0 10px;
+    height: 40px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .board {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  @media (min-width: 820px) {
+    .board { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+  }
+  .col {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .col-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 6px; }
+  .col-title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; }
+  .col-count { font-size: 12px; font-weight: 600; color: var(--quiet); background: var(--fill); padding: 2px 8px; border-radius: 999px; }
+  .col-empty { padding: 18px 8px; text-align: center; font-size: 12.5px; color: var(--faint); border-radius: 12px; background: var(--fill); }
+  .tcard {
+    appearance: none;
+    border: none;
+    width: 100%;
+    text-align: left;
+    background: var(--fill);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .tcard:hover { background: var(--fill-hover); }
+  .tcard-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .dept-tag { font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--card); }
+  .due { font-size: 11.5px; color: var(--quiet); font-weight: 500; }
+  .due.soon { color: var(--s-unassigned); font-weight: 700; }
+  .tcard-title { font-size: 14px; font-weight: 650; line-height: 1.35; }
+  .tcard-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--quiet); }
+  .assignee { font-weight: 600; }
+  .assignee.empty { color: var(--s-unassigned); }
+  .file-badge { padding: 2px 7px; border-radius: 6px; background: var(--card); color: var(--text); font-size: 11px; font-weight: 650; }
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    display: flex; align-items: flex-end; justify-content: center; z-index: 100;
+  }
+  @media (min-width: 680px) { .backdrop { align-items: center; padding: 20px; } }
+  .sheet {
+    width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+    background: var(--card); border-radius: 22px 22px 0 0;
+    padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.22);
+  }
+  @media (min-width: 680px) { .sheet { border-radius: 22px; padding: 22px; } }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .sheet-title { margin: 0; font-size: 17px; font-weight: 700; }
+  .btn-close { appearance: none; border: none; background: var(--fill); color: var(--text); width: 36px; height: 36px; border-radius: 999px; font-size: 18px; cursor: pointer; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12.5px; font-weight: 700; color: var(--quiet); }
+  .input, .textarea, .fselect {
+    appearance: none; border: none; background: var(--fill); color: var(--text);
+    border-radius: 12px; padding: 11px 12px; font: inherit; font-size: 14px; width: 100%; outline: none;
+  }
+  .textarea { resize: vertical; min-height: 68px; line-height: 1.45; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .status-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .sp-btn {
+    appearance: none; border: none; background: var(--fill); color: var(--quiet);
+    min-height: 40px; border-radius: 11px; font: inherit; font-size: 12.5px; font-weight: 650;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .sp-btn.active { background: var(--key); color: var(--on-key); }
+  .preview-box, .kakao-box {
+    background: var(--fill); border-radius: 14px; padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .preview-label { font-size: 12.5px; font-weight: 700; }
+  .preview-frame { width: 100%; height: 280px; border: none; border-radius: 10px; background: var(--card); }
+  .preview-note { font-size: 12px; color: var(--quiet); line-height: 1.4; }
+  .preview-link {
+    display: inline-flex; align-items: center; height: 34px; padding: 0 12px;
+    border-radius: 9px; background: var(--card); color: var(--text); text-decoration: none;
+    font-size: 12.5px; font-weight: 650;
+  }
+  .kakao-tabs { display: flex; gap: 6px; }
+  .ktab {
+    appearance: none; border: none; background: var(--card); color: var(--quiet);
+    font: inherit; font-size: 12px; font-weight: 650; height: 32px; padding: 0 11px; border-radius: 8px; cursor: pointer;
+  }
+  .ktab.active { background: var(--key); color: var(--on-key); }
+  .kakao-text {
+    background: var(--card); color: var(--text); border-radius: 10px;
+    padding: 10px 12px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; margin: 0;
+  }
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    appearance: none; border: none; flex: 1; min-height: 44px; padding: 0 14px;
+    border-radius: 12px; font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer;
+  }
+  .btn-main { background: var(--key); color: var(--on-key); }
+  .btn-sub { background: var(--fill); color: var(--text); }
+  .btn-danger { background: var(--s-unassigned-bg); color: var(--s-unassigned); }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--key); color: var(--on-key); padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; z-index: 200;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div>
+      <h1 class="header-title">
+        데이터과학과 학생회 업무보드
+        <span class="sync-pill local" id="syncBadge">연결 확인 중</span>
+      </h1>
+      <p class="header-sub">국서별 칸반 · 신호등 상태 · Canva/Docs 미리보기 · 카톡 알림 문구 복사</p>
+    </div>
+    <button class="btn-add" id="btnOpenNew" type="button">+ 새 업무 등록</button>
+  </header>
+
+  <section class="signals" aria-label="신호등 현황">
+    <button class="sig-card" type="button" data-status-filter="unassigned">
+      <span class="sig-label"><span class="dot dot-unassigned"></span>미배정</span>
+      <span class="sig-num" id="num-unassigned">0</span>
+    </button>
+    <button class="sig-card" type="button" data-status-filter="pending">
+      <span class="sig-label"><span class="dot dot-pending"></span>대기</span>
+      <span class="sig-num" id="num-pending">0</span>
+    </button>
+    <button class="sig-card" type="button" data-status-filter="in_progress">
+      <span class="sig-label"><span class="dot dot-in_progress"></span>진행</span>
+      <span class="sig-num" id="num-in_progress">0</span>
+    </button>
+    <button class="sig-card" type="button" data-status-filter="done">
+      <span class="sig-label"><span class="dot dot-done"></span>완료</span>
+      <span class="sig-num" id="num-done">0</span>
+    </button>
+  </section>
+
+  <section class="filters-card" aria-label="필터">
+    <div class="chip-scroll"><div class="chips" id="deptChips"></div></div>
+    <div class="filter-row2">
+      <div class="select-wrap">
+        <span class="select-label">담당자</span>
+        <select class="ctrl" id="assigneeFilter"><option value="all">전체</option></select>
+      </div>
+      <div class="select-wrap">
+        <span class="select-label">정렬</span>
+        <select class="ctrl" id="sortFilter">
+          <option value="due">마감순</option>
+          <option value="recent">최신순</option>
+        </select>
+      </div>
+      <button class="btn-reset" id="btnResetFilters" type="button">초기화</button>
+    </div>
+  </section>
+
+  <main class="board" id="board"></main>
+</div>
+
+<!-- Detail Modal -->
+<div class="backdrop hidden" id="detailModal">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="dModalTitle">업무 상세</h2>
+      <button class="btn-close" id="btnCloseDetail" type="button">×</button>
+    </div>
+    <div class="field">
+      <label>신호등 상태</label>
+      <div class="status-picker" id="dStatusPicker"></div>
+    </div>
+    <div class="field">
+      <label for="dTitle">업무명</label>
+      <input class="input" id="dTitle" type="text">
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="dDept">국서</label><select class="fselect" id="dDept"></select></div>
+      <div class="field"><label for="dDue">마감일</label><input class="input" id="dDue" type="date"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="dHead">해당 국장</label><input class="input" id="dHead" type="text" placeholder="예: 홍보소통국장"></div>
+      <div class="field"><label for="dAssignee">담당자 (비우면 미배정)</label><input class="input" id="dAssignee" type="text" placeholder="배당할 국원 이름"></div>
+    </div>
+    <div class="field">
+      <label for="dFileUrl">작업 파일 링크 (Canva · Google Docs · 기타)</label>
+      <input class="input" id="dFileUrl" type="url" placeholder="https://www.canva.com/... 또는 https://docs.google.com/...">
+    </div>
+    <div class="preview-box hidden" id="dPreviewBox">
+      <div class="preview-head">
+        <span class="preview-label" id="dPreviewLabel">파일 미리보기</span>
+        <a class="preview-link" id="dPreviewOpen" href="#" target="_blank" rel="noopener">새 창에서 열기</a>
+      </div>
+      <iframe class="preview-frame hidden" id="dPreviewFrame" title="파일 미리보기" sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+      <div class="preview-note" id="dPreviewNote"></div>
+    </div>
+    <div class="field">
+      <label for="dMemo">메모 / 요청 사항</label>
+      <textarea class="textarea" id="dMemo"></textarea>
+    </div>
+    <div class="kakao-box">
+      <div class="preview-head">
+        <span class="preview-label">카톡 알림 문구 자동 생성</span>
+        <div class="kakao-tabs">
+          <button class="ktab active" type="button" data-kmode="head">국장 배당 요청</button>
+          <button class="ktab" type="button" data-kmode="assignee">담당자 안내</button>
+        </div>
+      </div>
+      <pre class="kakao-text" id="dKakaoText"></pre>
+      <button class="btn btn-sub" id="btnCopyKakao" type="button">카톡 문구 복사하기</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger" id="btnDeleteTask" type="button">삭제</button>
+      <button class="btn btn-main" id="btnSaveDetail" type="button">변경사항 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Task Modal -->
+<div class="backdrop hidden" id="newModal">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <h2 class="sheet-title">새 업무 등록</h2>
+      <button class="btn-close" id="btnCloseNew" type="button">×</button>
+    </div>
+    <div class="field"><label for="nTitle">업무명 *</label><input class="input" id="nTitle" type="text" placeholder="예: 크잠 공구 수요조사 카드뉴스"></div>
+    <div class="grid2">
+      <div class="field"><label for="nDept">국서</label><select class="fselect" id="nDept"></select></div>
+      <div class="field"><label for="nDue">마감일</label><input class="input" id="nDue" type="date"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="nHead">알림 받을 국장</label><input class="input" id="nHead" type="text" placeholder="예: 홍보국장"></div>
+      <div class="field"><label for="nAssignee">담당자 (선택)</label><input class="input" id="nAssignee" type="text" placeholder="비우면 '미배정'"></div>
+    </div>
+    <div class="field"><label for="nFileUrl">Canva · Google Docs 링크 (선택)</label><input class="input" id="nFileUrl" type="url" placeholder="https://..."></div>
+    <div class="field"><label for="nMemo">메모</label><textarea class="textarea" id="nMemo"></textarea></div>
+    <div class="btn-row">
+      <button class="btn btn-sub" id="btnCancelNew" type="button">취소</button>
+      <button class="btn btn-main" id="btnCreateTask" type="button">등록 + 알림 문구 만들기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+(() => {
+  const DEPTS = ['문화복지국', '교육사무국', '홍보소통국', '회장단', '집장실'];
+  const STATUSES = [
+    { id: 'unassigned', label: '미배정' },
+    { id: 'pending', label: '대기' },
+    { id: 'in_progress', label: '진행' },
+    { id: 'done', label: '완료' },
+  ];
+
+  const cfg = window.COUNCIL_BOARD_CONFIG || {};
+  const hasSupa = Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
+  const sb = hasSupa ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+
+  const badge = document.getElementById('syncBadge');
+  badge.textContent = hasSupa ? '실시간 동기화 중' : '로컬 모드 (config.js 미설정)';
+  badge.classList.toggle('local', !hasSupa);
+
+  let tasks = [];
+  let deptFilter = 'all';
+  let statusFilter = 'all';
+  let assigneeFilter = 'all';
+  let sortMode = 'due';
+  let currentId = null;
+  let draftStatus = 'unassigned';
+  let kakaoMode = 'head';
+  let deleteArmed = false;
+
+  const mapFromRow = r => ({
+    id: r.id,
+    title: r.title,
+    dept: r.dept,
+    status: r.status,
+    head: r.head || '',
+    assignee: r.assignee || '',
+    due: r.due || '',
+    fileUrl: r.file_url || '',
+    memo: r.memo || '',
+    createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now()
+  });
+
+  const mapToRow = t => ({
+    id: t.id,
+    title: t.title,
+    dept: t.dept,
+    status: t.status,
+    head: t.head || '',
+    assignee: t.assignee || '',
+    due: t.due || null,
+    file_url: t.fileUrl || '',
+    memo: t.memo || ''
+  });
+
+  async function fetchTasks() {
+    if (sb) {
+      const { data, error } = await sb.from('council_tasks').select('*').order('created_at', { ascending: false });
+      if (error) { showToast('불러오기 실패: ' + error.message); return; }
+      tasks = (data || []).map(mapFromRow);
+      render();
+      return;
+    }
+    try {
+      tasks = JSON.parse(localStorage.getItem('council_web_tasks') || '[]');
+    } catch { tasks = []; }
+    render();
+  }
+
+  async function upsertTask(t) {
+    if (sb) {
+      const { error } = await sb.from('council_tasks').upsert(mapToRow(t));
+      if (error) { showToast('저장 실패: ' + error.message); return false; }
+      return true;
+    }
+    const idx = tasks.findIndex(x => x.id === t.id);
+    if (idx === -1) tasks.push(t); else tasks[idx] = t;
+    localStorage.setItem('council_web_tasks', JSON.stringify(tasks));
+    return true;
+  }
+
+  async function removeTask(id) {
+    if (sb) {
+      const { error } = await sb.from('council_tasks').delete().eq('id', id);
+      if (error) { showToast('삭제 실패: ' + error.message); return false; }
+      return true;
+    }
+    tasks = tasks.filter(x => x.id !== id);
+    localStorage.setItem('council_web_tasks', JSON.stringify(tasks));
+    return true;
+  }
+
+  function initRealtime() {
+    if (!sb) return;
+    sb.channel('council-tasks-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'council_tasks' }, () => fetchTasks())
+      .subscribe();
+  }
+
+  function initControls() {
+    const deptChips = document.getElementById('deptChips');
+    deptChips.innerHTML = '';
+    ['전체', ...DEPTS].forEach(d => {
+      const val = d === '전체' ? 'all' : d;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.dataset.dept = val;
+      btn.setAttribute('aria-pressed', val === deptFilter ? 'true' : 'false');
+      btn.textContent = d;
+      btn.addEventListener('click', () => { deptFilter = val; render(); });
+      deptChips.appendChild(btn);
+    });
+    ['dDept', 'nDept'].forEach(selId => {
+      document.getElementById(selId).innerHTML = DEPTS.map(d => `<option value="${d}">${d}</option>`).join('');
+    });
+    document.querySelectorAll('[data-status-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = btn.dataset.statusFilter;
+        statusFilter = (statusFilter === s) ? 'all' : s;
+        render();
+      });
+    });
+    document.getElementById('assigneeFilter').addEventListener('change', e => { assigneeFilter = e.target.value; render(); });
+    document.getElementById('sortFilter').addEventListener('change', e => { sortMode = e.target.value; render(); });
+    document.getElementById('btnResetFilters').addEventListener('click', () => {
+      deptFilter = 'all'; statusFilter = 'all'; assigneeFilter = 'all'; sortMode = 'due';
+      document.getElementById('sortFilter').value = 'due';
+      render();
+    });
+  }
+
+  function detectFileKind(url) {
+    if (!url) return null;
+    const u = url.toLowerCase();
+    if (u.includes('canva.com')) {
+      const embed = u.includes('canva.com/design/') ? url.split('?')[0].replace(/\/(edit|view)$/, '/view') + '?embed' : '';
+      return { label: 'Canva', embed };
+    }
+    if (u.includes('docs.google.com')) {
+      const embed = /docs\.google\.com\/(document|spreadsheets|presentation)\/d\//.test(url) ? url.replace(/\/(edit|view).*$/, '/preview') : '';
+      return { label: 'Docs', embed };
+    }
+    if (u.includes('drive.google.com')) return { label: 'Drive', embed: '' };
+    return { label: '링크', embed: '' };
+  }
+
+  function formatDue(due) {
+    if (!due) return { text: '기한 없음', soon: false };
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(due + 'T00:00:00');
+    const diff = Math.round((d - today) / 86400000);
+    const mmdd = `${d.getMonth()+1}/${d.getDate()}`;
+    if (diff < 0) return { text: `${mmdd} (지남)`, soon: true };
+    if (diff === 0) return { text: `${mmdd} (오늘)`, soon: true };
+    if (diff <= 3) return { text: `${mmdd} (D-${diff})`, soon: true };
+    return { text: mmdd, soon: false };
+  }
+
+  function statusLabel(id) { return (STATUSES.find(s => s.id === id) || {}).label || id; }
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function buildKakaoText(t, mode) {
+    const dueStr = t.due || '추후 안내';
+    const fileStr = t.fileUrl ? `\n- 파일: ${t.fileUrl}` : '';
+    const memoStr = t.memo ? `\n- 참고: ${t.memo}` : '';
+    if (mode === 'assignee') {
+      const who = t.assignee ? `${t.assignee}님` : '담당자님';
+      return `[${t.dept} 업무 배당 안내]\n${who}, 아래 업무 확인 부탁드려요!\n\n- 업무: ${t.title}\n- 상태: ${statusLabel(t.status)}\n- 마감: ${dueStr}${fileStr}${memoStr}\n\n확인하시면 업무보드에서 '진행'으로 바꿔 주세요.`;
+    }
+    const headWho = t.head ? `${t.head}님` : `${t.dept} 국장님`;
+    return `[${t.dept} 신규 업무 · 배당 요청]\n${headWho}, 업무보드에 새 업무가 올라왔어요!\n\n- 업무: ${t.title}\n- 현재 상태: ${statusLabel(t.status)}\n- 마감: ${dueStr}${fileStr}${memoStr}\n\n국원 배당 후 상태를 '대기'로 변경해 주세요.`;
+  }
+
+  function render() {
+    document.querySelectorAll('#deptChips .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.dept === deptFilter ? 'true' : 'false'));
+    const assignSel = document.getElementById('assigneeFilter');
+    const names = Array.from(new Set(tasks.map(t => t.assignee).filter(Boolean))).sort();
+    const prev = assigneeFilter;
+    assignSel.innerHTML = `<option value="all">전체</option><option value="__none">미배정</option>` + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+    assignSel.value = (prev === 'all' || prev === '__none' || names.includes(prev)) ? prev : 'all';
+    assigneeFilter = assignSel.value;
+
+    const scoped = tasks.filter(t => {
+      if (deptFilter !== 'all' && t.dept !== deptFilter) return false;
+      if (assigneeFilter === '__none' && t.assignee) return false;
+      if (assigneeFilter !== 'all' && assigneeFilter !== '__none' && t.assignee !== assigneeFilter) return false;
+      return true;
+    });
+
+    STATUSES.forEach(s => {
+      document.getElementById('num-' + s.id).textContent = scoped.filter(t => t.status === s.id).length;
+      document.querySelector(`[data-status-filter="${s.id}"]`).classList.toggle('active', statusFilter === s.id);
+    });
+
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+    (statusFilter === 'all' ? STATUSES : STATUSES.filter(s => s.id === statusFilter)).forEach(s => {
+      const colTasks = scoped.filter(t => t.status === s.id);
+      if (sortMode === 'due') colTasks.sort((a,b) => (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31'));
+      else colTasks.sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      const col = document.createElement('section');
+      col.className = 'col';
+      col.innerHTML = `<div class="col-head"><div class="col-title"><span class="dot dot-${s.id}"></span>${s.label}</div><span class="col-count">${colTasks.length}</span></div>`;
+      if (!colTasks.length) {
+        col.insertAdjacentHTML('beforeend', `<div class="col-empty">해당 업무 없음</div>`);
+      } else {
+        colTasks.forEach(t => {
+          const card = document.createElement('button');
+          card.type = 'button'; card.className = 'tcard';
+          const due = formatDue(t.due);
+          const fk = detectFileKind(t.fileUrl);
+          card.innerHTML = `
+            <div class="tcard-top"><span class="dept-tag">${escapeHtml(t.dept)}</span><span class="due ${due.soon && t.status !== 'done' ? 'soon' : ''}">${due.text}</span></div>
+            <div class="tcard-title">${escapeHtml(t.title)}</div>
+            <div class="tcard-foot"><span class="assignee ${t.assignee ? '' : 'empty'}">${t.assignee ? escapeHtml(t.assignee) : '미배정'}</span>${fk ? `<span class="file-badge">${fk.label}</span>` : ''}</div>
+          `;
+          card.addEventListener('click', () => openDetail(t.id));
+          col.appendChild(card);
+        });
+      }
+      board.appendChild(col);
+    });
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+  }
+
+  function renderStatusPicker(sel) {
+    draftStatus = sel;
+    const box = document.getElementById('dStatusPicker');
+    box.innerHTML = '';
+    STATUSES.forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'sp-btn' + (s.id === sel ? ' active' : '');
+      b.innerHTML = `<span class="dot dot-${s.id}"></span>${s.label}`;
+      b.addEventListener('click', () => { renderStatusPicker(s.id); updateKakaoBox(); });
+      box.appendChild(b);
+    });
+  }
+
+  function updatePreviewBox(url) {
+    const box = document.getElementById('dPreviewBox');
+    const frame = document.getElementById('dPreviewFrame');
+    const label = document.getElementById('dPreviewLabel');
+    const note = document.getElementById('dPreviewNote');
+    const open = document.getElementById('dPreviewOpen');
+    const trimmed = (url || '').trim();
+    if (!trimmed) { box.classList.add('hidden'); frame.classList.add('hidden'); return; }
+    const fk = detectFileKind(trimmed);
+    box.classList.remove('hidden');
+    label.textContent = `${fk.label} 미리보기`;
+    open.href = trimmed;
+    if (fk.embed) {
+      frame.src = fk.embed; frame.classList.remove('hidden');
+      note.textContent = '공유 설정이 "링크가 있는 모든 사용자 보기 가능"이어야 미리보기가 표시됩니다.';
+    } else {
+      frame.classList.add('hidden'); frame.src = 'about:blank';
+      note.textContent = 'Canva 디자인 공유 링크나 Google Docs/Sheets/Slides 링크를 넣으면 자동 임베드됩니다.';
+    }
+  }
+
+  function currentDraft() {
+    return {
+      id: currentId,
+      title: document.getElementById('dTitle').value.trim(),
+      dept: document.getElementById('dDept').value,
+      status: draftStatus,
+      due: document.getElementById('dDue').value,
+      head: document.getElementById('dHead').value.trim(),
+      assignee: document.getElementById('dAssignee').value.trim(),
+      fileUrl: document.getElementById('dFileUrl').value.trim(),
+      memo: document.getElementById('dMemo').value.trim(),
+    };
+  }
+  function updateKakaoBox() { document.getElementById('dKakaoText').textContent = buildKakaoText(currentDraft(), kakaoMode); }
+
+  function openDetail(id) {
+    const t = tasks.find(x => x.id === id);
+    if (!t) return;
+    currentId = id; deleteArmed = false;
+    document.getElementById('btnDeleteTask').textContent = '삭제';
+    document.getElementById('dModalTitle').textContent = t.dept;
+    document.getElementById('dTitle').value = t.title;
+    document.getElementById('dDept').value = t.dept;
+    document.getElementById('dDue').value = t.due || '';
+    document.getElementById('dHead').value = t.head || '';
+    document.getElementById('dAssignee').value = t.assignee || '';
+    document.getElementById('dFileUrl').value = t.fileUrl || '';
+    document.getElementById('dMemo').value = t.memo || '';
+    renderStatusPicker(t.status);
+    updatePreviewBox(t.fileUrl);
+    updateKakaoBox();
+    document.getElementById('detailModal').classList.remove('hidden');
+  }
+
+  document.querySelectorAll('.ktab').forEach(b => b.addEventListener('click', () => {
+    kakaoMode = b.dataset.kmode;
+    document.querySelectorAll('.ktab').forEach(x => x.classList.toggle('active', x === b));
+    updateKakaoBox();
+  }));
+  ['dTitle','dDept','dDue','dHead','dAssignee','dFileUrl','dMemo'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      if (id === 'dFileUrl') updatePreviewBox(document.getElementById(id).value);
+      updateKakaoBox();
+    });
+  });
+  document.getElementById('btnCopyKakao').addEventListener('click', async () => {
+    const txt = document.getElementById('dKakaoText').textContent;
+    try { await navigator.clipboard.writeText(txt); showToast('카톡 문구를 복사했어요!'); }
+    catch { showToast('길게 눌러 복사해 주세요'); }
+  });
+  document.getElementById('btnSaveDetail').addEventListener('click', async () => {
+    const d = currentDraft();
+    if (!d.title) { showToast('업무명을 입력해 주세요'); return; }
+    if (await upsertTask(d)) {
+      document.getElementById('detailModal').classList.add('hidden');
+      if (!sb) render();
+      else await fetchTasks();
+      showToast('저장했어요!');
+    }
+  });
+  document.getElementById('btnDeleteTask').addEventListener('click', async () => {
+    if (!deleteArmed) { deleteArmed = true; document.getElementById('btnDeleteTask').textContent = '한 번 더 누르면 삭제'; return; }
+    if (await removeTask(currentId)) {
+      document.getElementById('detailModal').classList.add('hidden');
+      if (!sb) render();
+      else await fetchTasks();
+      showToast('삭제했어요');
+    }
+  });
+  document.getElementById('btnCloseDetail').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
+
+  document.getElementById('btnOpenNew').addEventListener('click', () => {
+    ['nTitle','nDue','nHead','nAssignee','nFileUrl','nMemo'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('nDept').value = deptFilter !== 'all' ? deptFilter : DEPTS[0];
+    document.getElementById('newModal').classList.remove('hidden');
+  });
+  const closeNew = () => document.getElementById('newModal').classList.add('hidden');
+  document.getElementById('btnCloseNew').addEventListener('click', closeNew);
+  document.getElementById('btnCancelNew').addEventListener('click', closeNew);
+  document.getElementById('btnCreateTask').addEventListener('click', async () => {
+    const title = document.getElementById('nTitle').value.trim();
+    if (!title) { showToast('업무명을 입력해 주세요'); return; }
+    const assignee = document.getElementById('nAssignee').value.trim();
+    const t = {
+      id: 't' + Date.now(),
+      title,
+      dept: document.getElementById('nDept').value,
+      status: assignee ? 'pending' : 'unassigned',
+      head: document.getElementById('nHead').value.trim(),
+      assignee,
+      due: document.getElementById('nDue').value,
+      fileUrl: document.getElementById('nFileUrl').value.trim(),
+      memo: document.getElementById('nMemo').value.trim(),
+      createdAt: Date.now()
+    };
+    if (await upsertTask(t)) {
+      closeNew();
+      if (!sb) render(); else await fetchTasks();
+      kakaoMode = assignee ? 'assignee' : 'head';
+      document.querySelectorAll('.ktab').forEach(b => b.classList.toggle('active', b.dataset.kmode === kakaoMode));
+      openDetail(t.id);
+      showToast('등록 완료! 알림 문구를 복사해 보세요');
+    }
+  });
+
+  ['detailModal','newModal'].forEach(mid => {
+    document.getElementById(mid).addEventListener('click', e => { if (e.target.id === mid) e.currentTarget.classList.add('hidden'); });
+  });
+
+  initControls();
+  fetchTasks();
+  initRealtime();
+})();
+</script>
+</body>
+</html>

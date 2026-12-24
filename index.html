@@ -18,6 +18,9 @@
     --text: #111214;
     --quiet: #666B73;
     --faint: #989FA8;
+    --line: #D8DCE3;
+    --line-hover: #B8C0CC;
+    --focus-ring: rgba(17, 18, 20, 0.08);
     --key: #111214;
     --on-key: #FFFFFF;
     --s-unassigned: #E5484D;
@@ -38,6 +41,9 @@
       --text: #F4F5F7;
       --quiet: #A9AFB8;
       --faint: #757C87;
+      --line: rgba(255, 255, 255, 0.16);
+      --line-hover: rgba(255, 255, 255, 0.28);
+      --focus-ring: rgba(244, 245, 247, 0.14);
       --key: #F4F5F7;
       --on-key: #111214;
       --s-unassigned: #FF6B6F;
@@ -283,8 +289,23 @@
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field label { font-size: 12.5px; font-weight: 700; color: var(--quiet); }
   .input, .textarea, .fselect {
-    appearance: none; border: none; background: var(--fill); color: var(--text);
-    border-radius: 12px; padding: 11px 12px; font: inherit; font-size: 14px; width: 100%; outline: none;
+    appearance: none; -webkit-appearance: none;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; width: 100%; outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .input::placeholder, .textarea::placeholder { color: var(--faint); }
+  .input:hover, .textarea:hover, .fselect:hover { border-color: var(--line-hover); }
+  .input:focus, .textarea:focus, .fselect:focus {
+    border-color: var(--key);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+  .fselect {
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23666B73' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    cursor: pointer;
   }
   .textarea { resize: vertical; min-height: 68px; line-height: 1.45; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -339,12 +339,12 @@
         데이터과학과 학생회 업무보드
         <span class="sync-pill local" id="syncBadge">연결 확인 중</span>
       </h1>
-      <p class="header-sub">국서별 칸반 · 신호등 상태 · Canva/Docs 미리보기 · 카톡 알림 문구 복사</p>
+      <p class="header-sub">국서별 칸반 · 진행 상태 · Canva/Docs 미리보기 · 카톡 알림 문구 복사</p>
     </div>
     <button class="btn-add" id="btnOpenNew" type="button">+ 새 업무 등록</button>
   </header>
 
-  <section class="signals" aria-label="신호등 현황">
+  <section class="signals" aria-label="진행 현황">
     <button class="sig-card" type="button" data-status-filter="unassigned">
       <span class="sig-label"><span class="dot dot-unassigned"></span>미배정</span>
       <span class="sig-num" id="num-unassigned">0</span>
@@ -392,7 +392,7 @@
       <button class="btn-close" id="btnCloseDetail" type="button">×</button>
     </div>
     <div class="field">
-      <label>신호등 상태</label>
+      <label>진행 상태</label>
       <div class="status-picker" id="dStatusPicker"></div>
     </div>
     <div class="field">
@@ -454,7 +454,7 @@
       <div class="field"><label for="nDue">마감일</label><input class="input" id="nDue" type="date"></div>
     </div>
     <div class="grid2">
-      <div class="field"><label for="nHead">담당 국장</label><input class="input" id="nHead" type="text" placeholder="예: 홍보국장"></div>
+      <div class="field"><label for="nHead">담당 국장</label><input class="input" id="nHead" type="text" placeholder="예: 홍소국장"></div>
       <div class="field"><label for="nAssignee">담당자 (선택)</label><input class="input" id="nAssignee" type="text" placeholder="비우면 '미배정'"></div>
     </div>
     <div class="field"><label for="nFileUrl">작업 링크 (Canva / Google Docs, 선택)</label><input class="input" id="nFileUrl" type="url" placeholder="https://..."></div>
